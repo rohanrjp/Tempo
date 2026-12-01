@@ -1,10 +1,18 @@
+import { Ranking, RouteMap } from "./Soundtrack";
 import { useState } from "react";
 import type { Props } from "../pipelines/Pipelines";
 import type { Session } from "../../types";
-import { Dialog, Table, Plot, pace } from "../../components/ui/Common";
+import { Dialog, Table, pace } from "../../components/ui/Common";
 export function Sessions({ s, update }: Props) {
   const [q, set] = useState(""),
-    [item, edit] = useState<Session | null>(null),
+    [item, edit] = useState<Session | null>(
+      () =>
+        s.sessions.find(
+          (r) =>
+            String(r.id) ===
+            new URLSearchParams(location.search).get("session"),
+        ) ?? null,
+    ),
     [form, show] = useState(false);
   return (
     <>
@@ -136,16 +144,21 @@ export function Sessions({ s, update }: Props) {
               <p>
                 {item.note} · {item.source}
               </p>
-              <Plot
-                values={[-5, 3, 0, 4, -2].map(
-                  (d) => item.seconds / item.km + d,
-                )}
-                unit="Illustrative splits (s/km)"
-              />
-              <Plot
-                values={[2, 7, 9, 5, 2]}
-                unit="Illustrative elevation (m)"
-              />
+              <RouteMap points={item.activity?.route ?? []} />
+              <dl className="stats">
+                {Object.entries({
+                  Distance: item.km + " km",
+                  Pace: pace(item.seconds / item.km) + "/km",
+                  Duration: pace(item.seconds),
+                  ...item.activity?.metrics,
+                }).map(([k, v]) => (
+                  <div key={k}>
+                    <dt>{k}</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              <Ranking sessions={[item]} />
               {item.source === "Independent" && (
                 <button onClick={() => show(true)}>Edit observation</button>
               )}

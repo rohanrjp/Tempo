@@ -1,3 +1,5 @@
+import { Music } from "../../features/sessions/Soundtrack";
+import { Appearance } from "../ui/Appearance";
 import { useEffect, useState } from "react";
 import { NavLink, useLocation, Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -29,6 +31,7 @@ const pages = [
   ["connections", "Connections", Plug, Connections],
   ["discovery", "Discovery", AudioLines, Discovery],
   ["sessions", "Sessions", Activity, Sessions],
+  ["music", "Running music", AudioLines, Music],
   ["statistics", "Statistics Lab", FlaskConical, Statistics],
   ["pipelines", "Pipelines", Workflow, Pipelines],
   ["settings", "Settings", Gear, Settings],
@@ -107,6 +110,7 @@ export function Shell({ tenant, exit }: { tenant: Tenant; exit: () => void }) {
             {s?.name ?? tenant} / {page?.[1]}
           </span>
           <div />
+          <Appearance />
           <button title="Command palette" onClick={() => open(true)}>
             <Search />
           </button>

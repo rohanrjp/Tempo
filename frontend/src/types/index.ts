@@ -13,6 +13,7 @@ export interface Track {
   delivery: string;
 }
 export interface Session {
+  activity?: ActivityDetail;
   tenantId: Tenant;
   id: number;
   date: string;
@@ -43,4 +44,15 @@ export interface Space {
   sessions: Session[];
   runs: Run[];
   connections: Record<Provider, string>;
+}
+export interface Playback {
+  title: string;
+  artist: string;
+  start: number;
+  seconds: number;
+}
+export interface ActivityDetail {
+  route: [number, number][];
+  metrics: Record<string, string>;
+  plays: Playback[];
 }

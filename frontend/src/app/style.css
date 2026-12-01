@@ -538,3 +538,153 @@ figcaption {
     transition: none !important;
   }
 }
+.appearance {
+  display: inline-grid;
+  place-items: center;
+  padding: 8px;
+}
+.ranking {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 16px;
+}
+.ranking header,
+.song {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ranking header {
+  justify-content: space-between;
+}
+.ranking details {
+  position: relative;
+}
+.ranking summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  padding: 7px 10px;
+}
+.ranking details > div {
+  position: absolute;
+  right: 0;
+  z-index: 2;
+  background: var(--paper);
+  min-width: 150px;
+}
+.ranking details button {
+  display: block;
+  width: 100%;
+}
+.song {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.song > b,
+.song > svg {
+  color: var(--blue);
+}
+.song small {
+  display: block;
+}
+.song span:last-child {
+  margin-left: auto;
+  text-align: right;
+}
+.route svg {
+  width: 100%;
+  display: block;
+}
+.routeLine {
+  stroke-dasharray: 1;
+  animation: trace 1s ease-out;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  gap: 1px;
+  background: var(--line);
+}
+.stats div {
+  background: var(--paper);
+  padding: 8px;
+}
+.stats dt {
+  font-size: 12px;
+}
+.stats dd {
+  margin: 4px 0;
+  font-weight: 650;
+}
+.work main,
+.ranking {
+  animation: appear 0.25s ease-out;
+}
+@keyframes trace {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0.4;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+dialog:has(.ranking) {
+  width: min(800px, 94vw);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #111827;
+  --ink: #eef3fc;
+  --line: #374658;
+  --blue: #9eb1ff;
+}
+[data-theme="dark"]
+  :is(
+    article,
+    .tiles > a,
+    button,
+    input,
+    select,
+    table,
+    dialog,
+    .shell > aside,
+    th
+  ) {
+  background: #1d283a;
+  color: var(--ink);
+}
+[data-theme="dark"] :is(.hero p, .landing p, .auth p, article p) {
+  color: #c4cede;
+}
+[data-theme="dark"] :is(.primary, .instrument, .auth aside, .mark) {
+  background: #2846cc;
+  color: white;
+}
+[data-theme="dark"] .shell nav a.active {
+  background: #293958;
+}
+[data-theme="dark"] .tileIcon {
+  color: #2347ec;
+}
+@media (max-width: 450px) {
+  .publicNav {
+    gap: 7px;
+    padding-inline: 10px;
+  }
+  .publicNav .brand {
+    font-size: 21px;
+  }
+}

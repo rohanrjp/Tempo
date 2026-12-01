@@ -84,14 +84,13 @@ export function Overview({ s }: Props) {
         </article>
         <article>
           <h3>Recent sessions</h3>
-          {rows
-            .slice(-3)
-            .reverse()
-            .map((r) => (
-              <p key={r.id}>
-                {r.type} · {r.km} km · {pace(r.seconds / r.km)}/km
-              </p>
-            ))}
+          {s.sessions.slice(0, 3).map((r) => (
+            <p key={r.id}>
+              <Link to={"/app/sessions?session=" + r.id}>
+                {r.type} · {r.km} km · {pace(r.seconds / r.km)}/km ↗
+              </Link>
+            </p>
+          ))}
         </article>
       </div>
     </>

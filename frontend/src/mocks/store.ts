@@ -1,3 +1,4 @@
+import { activity } from "./activity";
 import type { Space, Tenant, Provider, Run } from "../types";
 const day = 86400000;
 export function seed(t: Tenant, now = Date.now()): Space {
@@ -47,7 +48,7 @@ export function seed(t: Tenant, now = Date.now()): Space {
       effort: 3 + (i % 5),
       source: i % 3 ? "Independent" : "Strava",
       note: "Even effort on the river loop.",
-    })),
+    })).map((r) => ({ ...r, activity: activity(r) })),
     runs: Array.from({ length: 5 + offset }, (_, i) => ({
       tenantId: t,
       id: i,
@@ -106,7 +107,12 @@ export function connect(
 export const key = (t: Tenant) => "tempo.demo.v1." + t;
 export function read(t: Tenant): Space {
   const raw = localStorage.getItem(key(t));
-  if (raw) return JSON.parse(raw);
+  if (raw) {
+    const saved: Space = JSON.parse(raw);
+    for (const r of saved.sessions)
+      if (!r.activity && r.id >= 0 && r.id < 12) r.activity = activity(r);
+    return saved;
+  }
   const s = seed(t);
   write(s);
   return s;

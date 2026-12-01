@@ -1,3 +1,4 @@
+import { Appearance } from "../../components/ui/Appearance";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -5,7 +6,6 @@ import {
   AudioLines,
   Activity,
   Workflow,
-  FlaskConical,
 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { Signal } from "../../components/ui/Signal";
@@ -23,8 +23,9 @@ export default function Landing() {
       <nav className="publicNav">
         <Brand />
         <a href="#platform">Platform</a>
-        <a href="#method">Method</a>
+
         <div />
+        <Appearance />
         <Link to="/sign-in">Sign in</Link>
         <Link className="btn dark" to="/sign-up">
           Get started <ArrowUpRight />
@@ -41,17 +42,16 @@ export default function Landing() {
               <i /> PERSONAL RESEARCH PLATFORM
             </label>
             <h1>
-              Find your rhythm.
+              Every run has
               <br />
               <em>
-                Measure what
+                a soundtrack.
                 <br />
-                moves you.
               </em>
             </h1>
             <p>
-              A private workspace for music discovery, running observations, and
-              experiments built around you.
+              Trace your route, revisit the tracks you played, and find the
+              songs that keep returning across your runs.
             </p>
             <div className="actions">
               <Link className="btn primary" to="/sign-in#demo">
@@ -71,18 +71,18 @@ export default function Landing() {
             {[
               [
                 AudioLines,
-                "Daily discovery",
-                "Explore community finds and record your own ratings.",
+                "Session soundtracks",
+                "Rank every track by plays or listening time within a single run.",
               ],
               [
                 Activity,
-                "Running lab",
-                "Log sessions, compare conditions, and examine your observations.",
+                "Route replay",
+                "Read the GPS trace alongside pace, heart rate and elevation gain.",
               ],
               [
                 Workflow,
-                "Pipeline visibility",
-                "Follow each run from extraction through validation and delivery.",
+                "Running music",
+                "Compare your most-played songs across your personal session archive.",
               ],
             ].map(([Icon, title, copy], i) => {
               const I = Icon as typeof Activity;
@@ -96,17 +96,6 @@ export default function Landing() {
               );
             })}
           </div>
-        </section>
-        <section id="method">
-          <FlaskConical />
-          <h2>Connect → Collect → Explore</h2>
-          <p>
-            Connect your sources independently. Collect observations in your
-            personal workspace and explore the evidence behind each result.
-          </p>
-          <Link to="/sign-in" className="btn primary">
-            Enter TEMPO <ArrowRight />
-          </Link>
         </section>
       </main>
       <footer className="publicNav">
