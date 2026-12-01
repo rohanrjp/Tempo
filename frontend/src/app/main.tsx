@@ -1,0 +1,92 @@
+import React, { useState } from "react";
+import { createRoot } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+  Link,
+  useNavigate,
+} from "react-router-dom";
+import Landing from "../features/overview/Landing";
+import Auth from "../features/auth/Auth";
+import { Shell } from "../components/layout/Shell";
+import { mock } from "../services";
+import type { Tenant } from "../types";
+import "./style.css";
+const client = new QueryClient();
+class Boundary extends React.Component<
+  { children: React.ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? (
+      <main>
+        <h1>Workspace unavailable</h1>
+        <a href="/">Return home</a>
+      </main>
+    ) : (
+      this.props.children
+    );
+  }
+}
+function App() {
+  const nav = useNavigate();
+  const [t, set] = useState<Tenant | null>(() => {
+    const v = sessionStorage.getItem("tempo.demo");
+    return mock && (v === "Maria" || v === "Rohan") ? v : null;
+  });
+  function enter(t: Tenant) {
+    client.clear();
+    sessionStorage.setItem("tempo.demo", t);
+    set(t);
+    nav("/app/overview");
+  }
+  function exit() {
+    client.clear();
+    sessionStorage.removeItem("tempo.demo");
+    set(null);
+    nav("/sign-in");
+  }
+  return (
+    <Routes>
+      <Route path="/" element={<Landing />} />
+      {["/sign-in", "/sign-up", "/auth/callback"].map((p) => (
+        <Route key={p} path={p} element={<Auth enter={enter} />} />
+      ))}
+      <Route
+        path="/app/*"
+        element={
+          t || !mock ? (
+            <Shell tenant={t ?? "Rohan"} exit={exit} />
+          ) : (
+            <Navigate to="/sign-in" replace />
+          )
+        }
+      />
+      <Route
+        path="*"
+        element={
+          <main>
+            <h1>Page not found</h1>
+            <Link to="/">Return home</Link>
+          </main>
+        }
+      />
+    </Routes>
+  );
+}
+createRoot(document.getElementById("root")!).render(
+  <Boundary>
+    <QueryClientProvider client={client}>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </QueryClientProvider>
+  </Boundary>,
+);
