@@ -1,3 +1,4 @@
+import { Appearance } from "../../components/ui/Appearance";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -20,7 +21,10 @@ export default function Auth({ enter }: { enter: (t: Tenant) => void }) {
   return (
     <main className="auth">
       <aside>
-        <Brand />
+        <div className="auth-brand">
+          <Brand />
+          <Appearance />
+        </div>
         <h1>
           Find the
           <br />

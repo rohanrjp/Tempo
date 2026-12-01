@@ -1,3 +1,4 @@
+import { Choice } from "./Choice";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   useReactTable,
@@ -56,8 +57,32 @@ export function Table<T>({ rows, cols }: { rows: T[]; cols: ColumnDef<T>[] }) {
     getPaginationRowModel: getPaginationRowModel(),
     initialState: { pagination: { pageIndex: 0, pageSize: 8 } },
   });
+  const sortable = t.getAllLeafColumns().filter((c) => c.getCanSort());
+  const sorted = sortable.find((c) => c.id === sorting[0]?.id);
   return (
     <>
+      <div className="record-tools">
+        <Choice
+          label="Sort records"
+          value={sorted ? String(sorted.columnDef.header) : "Default order"}
+          options={[
+            "Default order",
+            ...sortable.map((c) => String(c.columnDef.header)),
+          ]}
+          onChange={(label) => {
+            const column = sortable.find((c) => c.columnDef.header === label);
+            set(column ? [{ id: column.id, desc: false }] : []);
+          }}
+        />
+        {sorted && (
+          <button
+            aria-label="Reverse sort order"
+            onClick={() => sorted.toggleSorting(!sorting[0].desc)}
+          >
+            {sorting[0].desc ? "Descending ↓" : "Ascending ↑"}
+          </button>
+        )}
+      </div>
       <div className="scroll">
         <table>
           <thead>
@@ -82,7 +107,7 @@ export function Table<T>({ rows, cols }: { rows: T[]; cols: ColumnDef<T>[] }) {
             {t.getRowModel().rows.map((r) => (
               <tr key={r.id}>
                 {r.getVisibleCells().map((c) => (
-                  <td key={c.id}>
+                  <td key={c.id} data-label={String(c.column.columnDef.header)}>
                     {flexRender(c.column.columnDef.cell, c.getContext())}
                   </td>
                 ))}
@@ -116,14 +141,21 @@ export function Plot({ values, unit }: { values: number[]; unit: string }) {
       </figcaption>
       <ResponsiveContainer width="100%" height={190}>
         <LineChart data={values.map((value, i) => ({ i: i + 1, value }))}>
-          <CartesianGrid strokeDasharray="2 4" />
-          <XAxis dataKey="i" />
-          <YAxis domain={["auto", "auto"]} />
-          <Tooltip />
+          <CartesianGrid stroke="var(--line)" strokeDasharray="2 4" />
+          <XAxis stroke="var(--muted)" dataKey="i" />
+          <YAxis stroke="var(--muted)" domain={["auto", "auto"]} />
+          <Tooltip
+            contentStyle={{
+              background: "var(--surface)",
+              color: "var(--ink)",
+              borderColor: "var(--line)",
+            }}
+            itemStyle={{ color: "var(--blue)" }}
+          />
           <Line
             dataKey="value"
             name={unit}
-            stroke="#2145ff"
+            stroke="var(--blue)"
             strokeWidth={2}
             isAnimationActive={false}
           />

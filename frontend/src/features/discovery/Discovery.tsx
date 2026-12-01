@@ -1,3 +1,4 @@
+import { Choice } from "../../components/ui/Choice";
 import { useState } from "react";
 import type { Props } from "../pipelines/Pipelines";
 import type { Rating } from "../../types";
@@ -17,21 +18,24 @@ export function Discovery({ s, update }: Props) {
           placeholder="Search artist or track"
           onChange={(e) => set(e.target.value)}
         />
-        {[
-          [["All sources", ...new Set(s.tracks.map((t) => t.source))], source],
-          [["All ratings", "Like", "Dislike", "Not rated"], rating],
-          [["All issues", ...new Set(s.tracks.map((t) => t.date))], date],
-        ].map(([opts, fn], i) => (
-          <select
-            key={i}
-            aria-label={["Source", "Rating", "Issue"][i]}
-            onChange={(e) => (fn as typeof set)(e.target.value)}
-          >
-            {(opts as string[]).map((o) => (
-              <option key={o}>{o}</option>
-            ))}
-          </select>
-        ))}
+        <Choice
+          label="Source"
+          value={src}
+          options={["All sources", ...new Set(s.tracks.map((t) => t.source))]}
+          onChange={source}
+        />
+        <Choice
+          label="Rating"
+          value={rate}
+          options={["All ratings", "Like", "Dislike", "Not rated"]}
+          onChange={rating}
+        />
+        <Choice
+          label="Issue"
+          value={day}
+          options={["All issues", ...new Set(s.tracks.map((t) => t.date))]}
+          onChange={date}
+        />
       </div>
       <Table
         rows={s.tracks.filter(

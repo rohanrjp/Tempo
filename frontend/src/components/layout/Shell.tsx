@@ -1,3 +1,6 @@
+import * as Drawer from "@radix-ui/react-dialog";
+import { UserRound, X } from "lucide-react";
+import { Profile } from "../../features/profile/Profile";
 import { Music } from "../../features/sessions/Soundtrack";
 import { Appearance } from "../ui/Appearance";
 import { useEffect, useState } from "react";
@@ -34,6 +37,7 @@ const pages = [
   ["music", "Running music", AudioLines, Music],
   ["statistics", "Statistics Lab", FlaskConical, Statistics],
   ["pipelines", "Pipelines", Workflow, Pipelines],
+  ["profile", "Profile", UserRound, Profile],
   ["settings", "Settings", Gear, Settings],
 ] as const;
 export function Shell({ tenant, exit }: { tenant: Tenant; exit: () => void }) {
@@ -43,7 +47,7 @@ export function Shell({ tenant, exit }: { tenant: Tenant; exit: () => void }) {
   const [nav, toggle] = useState(false),
     [palette, open] = useState(false),
     [term, search] = useState(""),
-    [menu, user] = useState(false),
+    [drawer, setDrawer] = useState(false),
     [notice, msg] = useState("");
   const [, tick] = useState(0);
   const client = useQueryClient(),
@@ -60,7 +64,6 @@ export function Shell({ tenant, exit }: { tenant: Tenant; exit: () => void }) {
         e.preventDefault();
         open((v) => !v);
       }
-      if (e.key === "Escape") toggle(false);
     }
     window.addEventListener("keydown", shortcut);
     return () => {
@@ -83,29 +86,69 @@ export function Shell({ tenant, exit }: { tenant: Tenant; exit: () => void }) {
   }
   const Page = page?.[3],
     empty = s?.scenario === "Empty";
+  const links = (
+    <nav aria-label="Workspace">
+      {pages.map(([slug, name, Icon]) => (
+        <NavLink
+          key={slug}
+          aria-label={name}
+          title={name}
+          to={"/app/" + slug}
+          onClick={() => setDrawer(false)}
+        >
+          <Icon size={18} />
+          <span>{name}</span>
+        </NavLink>
+      ))}
+    </nav>
+  );
   return (
     <div className={"shell " + (nav ? "toggled" : "")}>
-      <aside>
+      <aside className="rail">
         <Brand />
-        <nav>
-          {pages.map(([slug, name, Icon]) => (
-            <NavLink
-              to={"/app/" + slug}
-              key={slug}
-              onClick={() => toggle(false)}
-            >
-              <Icon size={18} />
-              {name}
-            </NavLink>
-          ))}
-        </nav>
-        <small>PERSONAL RESEARCH LAB</small>
+        {links}
+        <button className="rail-exit" onClick={exit} title="Sign out">
+          <LogOut size={18} />
+          <span>Sign out</span>
+        </button>
       </aside>
       <section className="work">
         <header>
-          <button title="Toggle navigation" onClick={() => toggle(!nav)}>
+          <button
+            className="rail-toggle"
+            aria-expanded={!nav}
+            title="Toggle navigation"
+            onClick={() => toggle(!nav)}
+          >
             <PanelLeft />
           </button>
+          <Drawer.Root open={drawer} onOpenChange={setDrawer}>
+            <Drawer.Trigger
+              className="mobile-toggle"
+              aria-label="Open navigation"
+            >
+              <PanelLeft />
+            </Drawer.Trigger>
+            <Drawer.Portal>
+              <Drawer.Overlay className="drawer-shade" />
+              <Drawer.Content
+                className="mobile-drawer"
+                aria-describedby={undefined}
+              >
+                <Drawer.Title className="drawer-title">
+                  TEMPO{" "}
+                  <Drawer.Close aria-label="Close navigation">
+                    <X size={18} />
+                  </Drawer.Close>
+                </Drawer.Title>
+                {links}
+                <button className="rail-exit" onClick={exit}>
+                  <LogOut size={18} />
+                  Sign out
+                </button>
+              </Drawer.Content>
+            </Drawer.Portal>
+          </Drawer.Root>
           <span>
             {s?.name ?? tenant} / {page?.[1]}
           </span>
@@ -114,14 +157,9 @@ export function Shell({ tenant, exit }: { tenant: Tenant; exit: () => void }) {
           <button title="Command palette" onClick={() => open(true)}>
             <Search />
           </button>
-          <button onClick={() => user(!menu)}>{tenant[0]}</button>
-          {menu && (
-            <div className="usermenu">
-              <button onClick={exit}>
-                <LogOut size={14} /> Sign out
-              </button>
-            </div>
-          )}
+          <Link className="avatar" to="/app/profile" aria-label="Open profile">
+            {(s?.name ?? tenant).slice(0, 1).toUpperCase()}
+          </Link>
         </header>
         <main>
           <label className="eyebrow">

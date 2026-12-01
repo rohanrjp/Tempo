@@ -1,3 +1,4 @@
+import { Choice } from "../../components/ui/Choice";
 import { useState } from "react";
 import { Table, Dialog } from "../../components/ui/Common";
 import { status, launch } from "../../mocks/store";
@@ -63,15 +64,12 @@ export function Pipelines({ s, update }: Props) {
           value={q}
           onChange={(e) => search(e.target.value)}
         />
-        <select
-          aria-label="Run status"
+        <Choice
+          label="Run status"
           value={filter}
-          onChange={(e) => f(e.target.value)}
-        >
-          {["All", "Succeeded", "Failed", "Queued", "Running"].map((v) => (
-            <option key={v}>{v}</option>
-          ))}
-        </select>
+          options={["All", "Succeeded", "Failed", "Queued", "Running"]}
+          onChange={f}
+        />
       </div>
       <Table
         rows={s.runs.filter(

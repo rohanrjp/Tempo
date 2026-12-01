@@ -1,5 +1,6 @@
+import { Choice } from "../../components/ui/Choice";
 import { useState } from "react";
-import { ChevronDown, Disc3 } from "lucide-react";
+import { Disc3 } from "lucide-react";
 import type { Session } from "../../types";
 import type { Props } from "../pipelines/Pipelines";
 import { pace } from "../../components/ui/Common";
@@ -39,24 +40,12 @@ export function Ranking({ sessions }: { sessions: Session[] }) {
     <section className="ranking">
       <header>
         <h3>Soundtrack ranking</h3>
-        <details>
-          <summary>
-            {sort} <ChevronDown size={14} />
-          </summary>
-          <div>
-            {["Plays", "Listening time"].map((v) => (
-              <button
-                key={v}
-                onClick={(e) => {
-                  set(v);
-                  e.currentTarget.closest("details")!.open = false;
-                }}
-              >
-                {v}
-              </button>
-            ))}
-          </div>
-        </details>
+        <Choice
+          label="Rank songs by"
+          value={sort}
+          onChange={set}
+          options={["Plays", "Listening time"]}
+        />
       </header>
       {!ranked.length && <p>No playback matched these sessions.</p>}
       {ranked.map((x, i) => (
