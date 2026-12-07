@@ -5,6 +5,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Plot, pace } from "../../components/ui/Common";
 import { status } from "../../mocks/store";
+import { useRunClock } from "../pipelines/useRunClock";
+import type { Run } from "../../types";
 import type { Props } from "../pipelines/Pipelines";
 export function Overview({ s }: Props) {
   const [days, set] = useState(30);
@@ -97,14 +99,7 @@ export function Overview({ s }: Props) {
             </p>
           ))}
         </article>
-        <article>
-          <h3>Latest runs</h3>
-          {s.runs.slice(0, 3).map((r) => (
-            <p key={r.id}>
-              {r.provider} · {status(r)}
-            </p>
-          ))}
-        </article>
+        <LatestRuns runs={s.runs.slice(0, 3)} />
         <article>
           <h3>Recent sessions</h3>
           {s.sessions.slice(0, 3).map((r) => (
@@ -117,5 +112,17 @@ export function Overview({ s }: Props) {
         </article>
       </div>
     </>
+  );
+}
+
+function LatestRuns({ runs }: { runs: Run[] }) {
+  const now = useRunClock(runs);
+  return (
+    <article>
+      <h3>Latest runs</h3>
+      {runs.map((run) => (
+        <p key={run.id}>{run.provider} · {status(run, now)}</p>
+      ))}
+    </article>
   );
 }

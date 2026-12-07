@@ -1,9 +1,9 @@
 import { Appearance } from "../../components/ui/Appearance";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Link, useLocation } from "react-router-dom";
-import { Brand } from "../overview/Landing";
+import { Brand, DemoDisclosure } from "../overview/Landing";
 import { Signal } from "../../components/ui/Signal";
 import { mock, service } from "../../services";
 import type { Tenant } from "../../types";
@@ -12,12 +12,17 @@ export default function Auth({ enter }: { enter: (t: Tenant) => void }) {
     signup = pathname === "/sign-up",
     invited = new URLSearchParams(search).has("invite");
   const [sent, set] = useState(false);
+  const submitting = useRef(false);
   const {
     register,
     handleSubmit,
     setError,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<{ email: string }>();
+  let heading = pathname.includes("callback") ? "Continue to TEMPO" : "Welcome back";
+  if (signup) heading = mock ? "Request access · Coming soon" : "Invitation access";
+  if (sent) heading = mock ? "Sign-in link simulated" : "Check your email";
+
   return (
     <main className="auth">
       <aside>
@@ -34,16 +39,11 @@ export default function Auth({ enter }: { enter: (t: Tenant) => void }) {
       </aside>
       <section>
         <label className="eyebrow">PERSONAL WORKSPACE</label>
-        <h2>
-          {sent
-            ? "Check your email"
-            : signup
-              ? "Invitation access"
-              : pathname.includes("callback")
-                ? "Continue to TEMPO"
-                : "Welcome back"}
-        </h2>
-        {signup && !invited ? (
+        <DemoDisclosure />
+        <h2>{heading}</h2>
+        {signup && mock ? (
+          <p>Access requests are coming soon. You can explore a demo workspace below.</p>
+        ) : signup && !invited ? (
           <p>
             TEMPO is invite-only. Ask your workspace administrator for an
             invitation.
@@ -61,11 +61,15 @@ export default function Auth({ enter }: { enter: (t: Tenant) => void }) {
                 return setError("email", {
                   message: "Enter a valid email address.",
                 });
+              if (submitting.current) return;
+              submitting.current = true;
               try {
                 await service.email(v.email);
                 set(true);
               } catch {
                 setError("email", { message: "Email service unavailable." });
+              } finally {
+                submitting.current = false;
               }
             })}
           >
@@ -74,7 +78,9 @@ export default function Auth({ enter }: { enter: (t: Tenant) => void }) {
               <input {...register("email")} placeholder="you@example.com" />
             </label>
             <strong role="alert">{errors.email?.message}</strong>
-            <button className="primary">Send sign-in link</button>
+            <button className="primary" disabled={isSubmitting}>
+              {isSubmitting ? "Submitting…" : mock ? "Simulate sign-in link" : "Send sign-in link"}
+            </button>
           </form>
         )}
         {mock && (

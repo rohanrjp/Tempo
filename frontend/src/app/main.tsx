@@ -35,21 +35,32 @@ class Boundary extends React.Component<
     );
   }
 }
+function demoSession(tenant?: Tenant | null): string | null {
+  try {
+    if (tenant === undefined) return sessionStorage.getItem("tempo.demo");
+    if (tenant === null) sessionStorage.removeItem("tempo.demo");
+    else sessionStorage.setItem("tempo.demo", tenant);
+  } catch {
+    // Keep the current demo session usable when browser storage is unavailable.
+  }
+  return null;
+}
+
 function App() {
   const nav = useNavigate();
   const [t, set] = useState<Tenant | null>(() => {
-    const v = sessionStorage.getItem("tempo.demo");
+    const v = demoSession();
     return mock && (v === "Maria" || v === "Rohan") ? v : null;
   });
   function enter(t: Tenant) {
     client.clear();
-    sessionStorage.setItem("tempo.demo", t);
+    demoSession(t);
     set(t);
     nav("/app/overview");
   }
   function exit() {
     client.clear();
-    sessionStorage.removeItem("tempo.demo");
+    demoSession(null);
     set(null);
     nav("/sign-in");
   }

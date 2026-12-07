@@ -2,12 +2,13 @@ import { useState } from "react";
 import { Dialog, download } from "../../components/ui/Common";
 import { seed } from "../../mocks/store";
 import type { Props } from "../pipelines/Pipelines";
-export function Settings({ s, update }: Props) {
+export function Settings({ s, update, saving }: Props) {
   const [confirm, set] = useState(false);
   return (
     <article>
       <h3>Personal workspace</h3>
       <form
+        key={JSON.stringify([s.name, s.zone, s.units, s.notifications])}
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
@@ -45,7 +46,7 @@ export function Settings({ s, update }: Props) {
           />{" "}
           Run notifications
         </label>
-        <button>Save preferences</button>
+        <button disabled={saving}>{saving ? "Saving…" : "Save preferences"}</button>
       </form>
       <p>Ingestion schedule · Daily at 00:00 UTC (simulated)</p>
       <label>
@@ -96,15 +97,15 @@ export function Settings({ s, update }: Props) {
         >
           Export sessions CSV
         </button>
-        <button onClick={() => set(true)}>Reset demo data</button>
+        <button onClick={() => set(true)}>Reset demo workspace</button>
       </div>
       {confirm && (
         <Dialog title="Reset this demo workspace?" close={() => set(false)}>
           <p>Replace your synthetic edits with the initial fixtures.</p>
           <button
-            onClick={() => {
-              update((x) => Object.assign(x, seed(s.tenantId)));
-              set(false);
+            disabled={saving}
+            onClick={async () => {
+              if (await update((x) => Object.assign(x, seed(s.tenantId)))) set(false);
             }}
           >
             Confirm reset

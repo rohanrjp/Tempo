@@ -3,19 +3,18 @@ import { Dialog } from "../../components/ui/Common";
 import { connect, status } from "../../mocks/store";
 import { mock, authorize } from "../../services";
 import type { Props } from "../pipelines/Pipelines";
-import type { Provider } from "../../types";
-export function Connections({ s, update }: Props) {
+import { useRunClock } from "../pipelines/useRunClock";
+import type { Provider, Run } from "../../types";
+export function Connections({ s, update, saving }: Props) {
   const [p, set] = useState<Provider | null>(null),
     [remove, del] = useState(false),
-    [err, error] = useState("");
+    [err, error] = useState(""),
+    [authorizing, setAuthorizing] = useState(false);
   return (
     <>
       <p>Provider permissions are separate from your TEMPO sign-in.</p>
       <div className="tiles">
         {(["Spotify", "Strava"] as Provider[]).map((v) => {
-          const last = s.runs.find(
-            (r) => r.provider === v && status(r) === "Succeeded",
-          );
           return (
             <article key={v}>
               <label>DATA SOURCE</label>
@@ -31,28 +30,28 @@ export function Connections({ s, update }: Props) {
                   {s.name} ·{" "}
                   {v === "Spotify" ? "Playlist write" : "Activity read"}
                   <br />
-                  Last sync ·{" "}
-                  {last
-                    ? new Date(last.start + 6500).toLocaleString("en-AU", {
-                        timeZone: s.zone,
-                      })
-                    : "Pending"}
+                  <LastSync runs={s.runs.filter((run) => run.provider === v)} zone={s.zone} />
                 </p>
               )}
               <button
+                disabled={saving || authorizing}
                 onClick={async () => {
                   const removing = s.connections[v] === "Connected";
                   if (!mock && !removing) {
+                    setAuthorizing(true);
+                    error("");
                     try {
                       location.assign((await authorize(v)).url);
                     } catch {
                       error("Authorization service unavailable.");
+                      setAuthorizing(false);
                     }
                     return;
                   }
-                  del(removing);
-                  set(v);
-                  if (!removing) update((x) => connect(x, v, "start"));
+                  if (removing || await update((x) => connect(x, v, "start"))) {
+                    del(removing);
+                    set(v);
+                  }
                 }}
               >
                 {s.connections[v] === "Connected"
@@ -80,9 +79,9 @@ export function Connections({ s, update }: Props) {
               : "Simulate granting this workspace provider permissions."}
           </p>
           <button
-            onClick={() => {
-              update((x) => connect(x, p, remove ? "disconnect" : "approve"));
-              set(null);
+            disabled={saving}
+            onClick={async () => {
+              if (await update((x) => connect(x, p, remove ? "disconnect" : "approve"))) set(null);
             }}
           >
             {remove ? "Confirm disconnect" : "Approve"}
@@ -98,5 +97,18 @@ export function Connections({ s, update }: Props) {
         </Dialog>
       )}
     </>
+  );
+}
+
+
+function LastSync({ runs, zone }: { runs: Run[]; zone: string }) {
+  const now = useRunClock(runs);
+  const last = runs.find((run) => status(run, now) === "Succeeded");
+  return (
+    <span>
+      Last sync · {last
+        ? new Date(last.start + 6500).toLocaleString("en-AU", { timeZone: zone })
+        : "Pending"}
+    </span>
   );
 }

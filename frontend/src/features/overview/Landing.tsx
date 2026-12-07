@@ -9,6 +9,12 @@ import {
 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { Signal } from "../../components/ui/Signal";
+import { mock } from "../../services";
+
+export function DemoDisclosure() {
+  return mock && <p className="demo-disclosure">Interactive demo · synthetic data · no accounts connected</p>;
+}
+
 export function Brand() {
   return (
     <Link to="/" className="brand">
@@ -28,7 +34,7 @@ export default function Landing() {
         <Appearance />
         <Link to="/sign-in">Sign in</Link>
         <Link className="btn dark" to="/sign-up">
-          Get started <ArrowUpRight />
+          {mock ? "Access coming soon" : "Get started"} <ArrowUpRight />
         </Link>
       </nav>
       <main className="landing">
@@ -53,12 +59,13 @@ export default function Landing() {
               Trace your route, revisit the tracks you played, and find the
               songs that keep returning across your runs.
             </p>
+            <DemoDisclosure />
             <div className="actions">
               <Link className="btn primary" to="/sign-in#demo">
                 Explore demo <ArrowRight />
               </Link>
               <Link className="btn outline" to="/sign-up">
-                Request access <ArrowUpRight />
+                {mock ? "Request access · Coming soon" : "Request access"} <ArrowUpRight />
               </Link>
             </div>
           </div>
