@@ -2,52 +2,21 @@ import { Choice } from "../../components/ui/Choice";
 import { useState } from "react";
 import { Table, Dialog } from "../../components/ui/Common";
 import { status, launch } from "../../mocks/store";
+import { isRunActive, useRunClock } from "./useRunClock";
 import type { Space, Run, Provider } from "../../types";
-export type Props = { s: Space; update: (fn: (s: Space) => void) => void };
-export function Pipelines({ s, update }: Props) {
-  const [detail, set] = useState<number | null>(null),
-    [q, search] = useState(""),
-    [filter, f] = useState("All"),
-    [fail, toggle] = useState(false),
-    [level, l] = useState("All"),
-    [message, msg] = useState("");
+export type Props = {
+  s: Space;
+  update: (fn: (s: Space) => void) => Promise<boolean>;
+  saving: boolean;
+};
+
+export function Pipelines({ s, update, saving }: Props) {
+  const [detail, setDetail] = useState<number | null>(null);
+  const [fail, toggle] = useState(false);
   const run = s.runs.find((r) => r.id === detail);
-  const stages = ["Extract", "Land", "Validate", "Transform", "Publish"];
-  function logs(r: Run) {
-    const elapsed = Date.now() - r.start;
-    return stages
-      .filter((_, i) => elapsed >= 1500 + i * 1000 && (!r.fail || i <= 2))
-      .map((step, i) => ({
-        step,
-        level: r.fail && i === 2 ? "ERROR" : "INFO",
-        time: new Date(r.start + 1500 + i * 1000).toISOString(),
-      }));
-  }
   return (
     <>
-      <div className="tiles">
-        {(["Spotify", "Strava"] as Provider[]).map((p) => {
-          const last = s.runs.find((r) => r.provider === p);
-          return (
-            <article key={p}>
-              <label>{p.toUpperCase()}</label>
-              <h3>
-                {p === "Spotify" ? "Playlist delivery" : "Session import"}
-              </h3>
-              <p>{last ? status(last) : "Awaiting first run"}</p>
-              <button
-                disabled={
-                  (!!last && ["Queued", "Running"].includes(status(last))) ||
-                  s.connections[p] !== "Connected"
-                }
-                onClick={() => update((x) => launch(x, p, fail))}
-              >
-                Run now
-              </button>
-            </article>
-          );
-        })}
-      </div>
+      <RunControls s={s} update={update} saving={saving} fail={fail} />
       <label>
         <input
           type="checkbox"
@@ -56,6 +25,50 @@ export function Pipelines({ s, update }: Props) {
         />{" "}
         Simulate validation failure
       </label>
+      <RunHistory s={s} open={setDetail} />
+      {run && (
+        <RunDetail key={run.id} run={run} update={update} saving={saving}
+          fail={fail} close={() => setDetail(null)} />
+      )}
+    </>
+  );
+}
+
+function RunControls({ s, update, saving, fail }: Props & { fail: boolean }) {
+  const now = useRunClock(s.runs);
+  return (
+    <div className="tiles">
+      {(["Spotify", "Strava"] as Provider[]).map((p) => {
+        const last = s.runs.find((r) => r.provider === p);
+        return (
+          <article key={p}>
+            <label>{p.toUpperCase()}</label>
+            <h3>
+              {p === "Spotify" ? "Playlist delivery" : "Session import"}
+            </h3>
+            <p>{last ? status(last, now) : "Awaiting first run"}</p>
+            <button
+              disabled={
+                saving || (!!last && isRunActive(last, now)) ||
+                s.connections[p] !== "Connected"
+              }
+              onClick={() => update((x) => launch(x, p, fail))}
+            >
+              Run now
+            </button>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+function RunHistory({ s, open }: { s: Space; open: (id: number) => void }) {
+  const [q, search] = useState("");
+  const [filter, f] = useState("All");
+  const now = useRunClock(s.runs);
+  return (
+    <>
       <h2>Run history</h2>
       <div className="actions">
         <input
@@ -75,19 +88,14 @@ export function Pipelines({ s, update }: Props) {
         rows={s.runs.filter(
           (r) =>
             (r.provider + r.id).toLowerCase().includes(q.toLowerCase()) &&
-            (filter === "All" || status(r) === filter),
+            (filter === "All" || status(r, now) === filter),
         )}
         cols={[
           {
             accessorKey: "id",
             header: "Run",
             cell: (c) => (
-              <button
-                onClick={() => {
-                  set(c.row.original.id);
-                  msg("");
-                }}
-              >
+              <button onClick={() => open(c.row.original.id)}>
                 #{c.row.original.id} ↗
               </button>
             ),
@@ -102,69 +110,91 @@ export function Pipelines({ s, update }: Props) {
                 timeZone: s.zone,
               }),
           },
-          { accessorFn: (r) => status(r), header: "Status" },
+          { accessorFn: (r) => status(r, now), header: "Status" },
         ]}
       />
-      {run && (
-        <Dialog title={"Run #" + run.id} close={() => set(null)}>
+    </>
+  );
+}
+
+function RunDetail({ run, update, saving, fail, close }: {
+  run: Run;
+  update: Props["update"];
+  saving: boolean;
+  fail: boolean;
+  close: () => void;
+}) {
+  const [level, l] = useState("All");
+  const [message, msg] = useState("");
+  const now = useRunClock([run]);
+  const stages = ["Extract", "Land", "Validate", "Transform", "Publish"];
+  const elapsed = now - run.start;
+  const logs = stages
+    .filter((_, i) => elapsed >= 1500 + i * 1000 && (!run.fail || i <= 2))
+    .map((step, i) => ({
+      step,
+      level: run.fail && i === 2 ? "ERROR" : "INFO",
+      time: new Date(run.start + 1500 + i * 1000).toISOString(),
+    }));
+  return (
+    <Dialog title={"Run #" + run.id} close={close}>
+      <p>
+        {run.provider} · {status(run, now)} ·{" "}
+        {(Math.min(6500, now - run.start) / 1000).toFixed(1)} s
+      </p>
+      <p>
+        Rows read / written / rejected ·{" "}
+        {status(run, now) === "Succeeded"
+          ? "12 / 12 / 0"
+          : status(run, now) === "Failed"
+            ? "12 / 0 / 1"
+            : "Pending"}
+      </p>
+      {run.parent !== undefined && <p>Retry of #{run.parent}</p>}
+      <h3>Step timeline</h3>
+      {stages.map((a, i) => (
+        <p key={a}>
+          {a} · {logs[i]?.level ?? "Pending"}
+        </p>
+      ))}
+      <select aria-label="Log level" onChange={(e) => l(e.target.value)}>
+        {["All", "INFO", "ERROR"].map((a) => (
+          <option key={a}>{a}</option>
+        ))}
+      </select>
+      <pre>
+        {logs
+          .filter((a) => level === "All" || a.level === level)
+          .map((a) => JSON.stringify(a))
+          .join("\n")}
+      </pre>
+      <button
+        onClick={() =>
+          navigator.clipboard.writeText(JSON.stringify(logs)).then(
+            () => msg("Copied"),
+            () => msg("Clipboard unavailable"),
+          )
+        }
+      >
+        Copy logs
+      </button>
+      {message}
+      {status(run, now) === "Failed" && (
+        <>
           <p>
-            {run.provider} · {status(run)} ·{" "}
-            {(Math.min(6500, Date.now() - run.start) / 1000).toFixed(1)} s
+            Validation rejected one malformed synthetic row before
+            publication.
           </p>
-          <p>
-            Rows read / written / rejected ·{" "}
-            {status(run) === "Succeeded"
-              ? "12 / 12 / 0"
-              : status(run) === "Failed"
-                ? "12 / 0 / 1"
-                : "Pending"}
-          </p>
-          {run.parent !== undefined && <p>Retry of #{run.parent}</p>}
-          <h3>Step timeline</h3>
-          {stages.map((a, i) => (
-            <p key={a}>
-              {a} · {logs(run)[i]?.level ?? "Pending"}
-            </p>
-          ))}
-          <select aria-label="Log level" onChange={(e) => l(e.target.value)}>
-            {["All", "INFO", "ERROR"].map((a) => (
-              <option key={a}>{a}</option>
-            ))}
-          </select>
-          <pre>
-            {logs(run)
-              .filter((a) => level === "All" || a.level === level)
-              .map((a) => JSON.stringify(a))
-              .join("\n")}
-          </pre>
           <button
+            disabled={saving}
             onClick={() =>
-              navigator.clipboard.writeText(JSON.stringify(logs(run))).then(
-                () => msg("Copied"),
-                () => msg("Clipboard unavailable"),
-              )
+              update((x) => launch(x, run.provider, fail, run.id))
             }
           >
-            Copy logs
+            Retry run
           </button>
-          {message}
-          {status(run) === "Failed" && (
-            <>
-              <p>
-                Validation rejected one malformed synthetic row before
-                publication.
-              </p>
-              <button
-                onClick={() =>
-                  update((x) => launch(x, run.provider, fail, run.id))
-                }
-              >
-                Retry run
-              </button>
-            </>
-          )}
-        </Dialog>
+        </>
       )}
-    </>
+    </Dialog>
   );
 }

@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { Props } from "../pipelines/Pipelines";
 import type { Session } from "../../types";
 import { Dialog, Table, pace } from "../../components/ui/Common";
-export function Sessions({ s, update }: Props) {
+export function Sessions({ s, update, saving }: Props) {
   const [q, set] = useState(""),
     [item, edit] = useState<Session | null>(
       () =>
@@ -87,8 +87,9 @@ export function Sessions({ s, update }: Props) {
         >
           {form ? (
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
+                if (saving) return;
                 const data = new FormData(e.currentTarget);
                 const row = {
                   ...item,
@@ -99,13 +100,13 @@ export function Sessions({ s, update }: Props) {
                   effort: Number(data.get("effort")),
                   note: String(data.get("note")),
                 };
-                update((x) => {
+                const saved = await update((x) => {
                   x.sessions = [
                     row,
                     ...x.sessions.filter((r) => r.id !== row.id),
                   ];
                 });
-                edit(null);
+                if (saved) edit(null);
               }}
             >
               {(
@@ -137,7 +138,7 @@ export function Sessions({ s, update }: Props) {
                   />
                 </label>
               ))}
-              <button>Save session</button>
+              <button disabled={saving}>{saving ? "Saving…" : "Save session"}</button>
             </form>
           ) : (
             <>

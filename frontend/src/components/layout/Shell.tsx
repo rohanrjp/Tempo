@@ -3,7 +3,7 @@ import { UserRound, X } from "lucide-react";
 import { Profile } from "../../features/profile/Profile";
 import { Music } from "../../features/sessions/Soundtrack";
 import { Appearance } from "../ui/Appearance";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -28,6 +28,7 @@ import { Discovery } from "../../features/discovery/Discovery";
 import { Settings } from "../../features/settings/Settings";
 import { Dialog } from "../ui/Common";
 import type { Tenant, Space } from "../../types";
+import { DemoStorageError, seed } from "../../mocks/store";
 import { mock, service } from "../../services";
 const pages = [
   ["overview", "Overview", LayoutDashboard, Overview],
@@ -49,7 +50,8 @@ export function Shell({ tenant, exit }: { tenant: Tenant; exit: () => void }) {
     [term, search] = useState(""),
     [drawer, setDrawer] = useState(false),
     [notice, msg] = useState("");
-  const [, tick] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const savePending = useRef(false);
   const client = useQueryClient(),
     key = ["workspace", tenant],
     query = useQuery({
@@ -58,7 +60,6 @@ export function Shell({ tenant, exit }: { tenant: Tenant; exit: () => void }) {
       retry: false,
     });
   useEffect(() => {
-    const timer = setInterval(() => tick((t) => t + 1), 900);
     function shortcut(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -67,22 +68,32 @@ export function Shell({ tenant, exit }: { tenant: Tenant; exit: () => void }) {
     }
     window.addEventListener("keydown", shortcut);
     return () => {
-      clearInterval(timer);
       window.removeEventListener("keydown", shortcut);
     };
   }, []);
   const s = query.data;
-  async function update(fn: (x: Space) => void) {
-    if (!s) return;
-    const copy = structuredClone(client.getQueryData<Space>(key) ?? s);
-    fn(copy);
+  async function save(copy: Space) {
+    if (savePending.current) return false;
+    savePending.current = true;
+    setSaving(true);
     try {
       await service.save(copy);
       client.setQueryData(key, copy);
       msg("Workspace updated");
+      return true;
     } catch {
-      msg("Save failed. Try again.");
+      msg("Save failed. Check browser storage and try again.");
+      return false;
+    } finally {
+      savePending.current = false;
+      setSaving(false);
     }
+  }
+  async function update(fn: (x: Space) => void) {
+    if (!s || savePending.current) return false;
+    const copy = structuredClone(client.getQueryData<Space>(key) ?? s);
+    fn(copy);
+    return save(copy);
   }
   const Page = page?.[3],
     empty = s?.scenario === "Empty";
@@ -177,8 +188,21 @@ export function Shell({ tenant, exit }: { tenant: Tenant; exit: () => void }) {
           </small>
           {query.isError ? (
             <article>
-              Workspace unavailable.{" "}
-              <button onClick={() => query.refetch()}>Retry</button>
+              <p role="alert">
+                {query.error instanceof DemoStorageError
+                  ? query.error.message
+                  : "Workspace unavailable."}
+              </p>
+              <div className="actions">
+                <button disabled={saving || query.isFetching} onClick={() => query.refetch()}>
+                  Retry
+                </button>
+                {mock && (
+                  <button disabled={saving || query.isFetching} onClick={() => save(seed(tenant))}>
+                    Reset demo workspace
+                  </button>
+                )}
+              </div>
             </article>
           ) : !s ? (
             <p role="status">Loading workspace…</p>
@@ -208,6 +232,7 @@ export function Shell({ tenant, exit }: { tenant: Tenant; exit: () => void }) {
                   : s
               }
               update={update}
+              saving={saving}
             />
           )}
           <p role="status">{notice}</p>

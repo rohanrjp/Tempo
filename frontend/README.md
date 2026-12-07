@@ -18,11 +18,17 @@ npm run lint
 npm test
 npm run build
 npm run preview
+
+# After building, run Chromium smoke tests
+npx playwright install chromium
+npm run test:e2e
 ```
 
 ## Azure Static Web Apps
 
 Set app location to `frontend`, app build command to `npm run build`, output location to `dist`, and leave API location empty. The build copies the SPA fallback from public/staticwebapp.config.json. No backend or infrastructure is included.
+
+GitHub Actions checks frontend changes on pull requests and pushes to `main`. Successful checks on `main` deploy the tested build. Set the GitHub Actions secret `AZURE_STATIC_WEB_APPS_API_TOKEN` to the deployment token for your Azure Static Web App.
 
 ## Backend integration
 

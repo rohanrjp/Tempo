@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, MapPin } from "lucide-react";
 import type { Props } from "../pipelines/Pipelines";
-export function Profile({ s, update }: Props) {
+export function Profile({ s, update, saving }: Props) {
   const [name, setName] = useState(s.name);
   return (
     <div className="profile-grid">
@@ -47,9 +47,9 @@ export function Profile({ s, update }: Props) {
             </label>
             <button
               className="primary"
-              disabled={!name.trim() || name.trim() === s.name}
+              disabled={saving || !name.trim() || name.trim() === s.name}
             >
-              Save name
+              {saving ? "Saving…" : "Save name"}
             </button>
           </form>
         </article>

@@ -1,3 +1,4 @@
+import { workspaceSchema } from "./schema";
 import { activity } from "./activity";
 import type { Space, Tenant, Provider, Run } from "../types";
 const day = 86400000;
@@ -105,17 +106,31 @@ export function connect(
   }[action];
 }
 export const key = (t: Tenant) => "tempo.demo.v1." + t;
+export class DemoStorageError extends Error {}
+
 export function read(t: Tenant): Space {
-  const raw = localStorage.getItem(key(t));
-  if (raw) {
-    const saved: Space = JSON.parse(raw);
-    for (const r of saved.sessions)
-      if (!r.activity && r.id >= 0 && r.id < 12) r.activity = activity(r);
-    return saved;
+  let raw: string | null;
+  try {
+    raw = localStorage.getItem(key(t));
+    if (raw == null) {
+      const initial = seed(t);
+      write(initial);
+      return initial;
+    }
+  } catch {
+    throw new DemoStorageError("Browser storage is unavailable. Enable it and retry.");
   }
-  const s = seed(t);
-  write(s);
-  return s;
+
+  let saved: Space;
+  try {
+    saved = workspaceSchema.parse(JSON.parse(raw));
+    if (saved.tenantId !== t) throw new Error("Workspace tenant mismatch.");
+  } catch {
+    throw new DemoStorageError("Saved demo data is damaged or incompatible. Reset to restore the initial workspace.");
+  }
+  for (const r of saved.sessions)
+    if (!r.activity && r.id >= 0 && r.id < 12) r.activity = activity(r);
+  return saved;
 }
 export function write(s: Space) {
   localStorage.setItem(key(s.tenantId), JSON.stringify(s));
