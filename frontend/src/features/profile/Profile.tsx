@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, MapPin } from "lucide-react";
+import { ArrowRight, MapPin } from "lucide-react";
 import type { Props } from "../pipelines/Pipelines";
 export function Profile({ s, update, saving }: Props) {
   const [name, setName] = useState(s.name);
@@ -8,7 +8,8 @@ export function Profile({ s, update, saving }: Props) {
     <div className="profile-grid">
       <article className="identity">
         <div className="monogram">{s.name.slice(0, 1).toUpperCase()}</div>
-        <h2>{s.name}</h2>
+        <h2>{s.tenantId}</h2>
+        <p>Demo profile · all-time totals</p>
         <p>
           <MapPin size={16} /> {s.zone.replace("_", " ")}
         </p>
@@ -19,7 +20,12 @@ export function Profile({ s, update, saving }: Props) {
           </div>
           <div>
             <dt>Distance</dt>
-            <dd>{s.sessions.reduce((n, r) => n + r.km, 0).toFixed(1)} km</dd>
+            <dd>
+              {s.sessions
+                .reduce((n, r) => n + r.km, 0)
+                .toFixed(s.units.includes("2") ? 2 : 1)}{" "}
+              km
+            </dd>
           </div>
         </dl>
       </article>
@@ -37,7 +43,7 @@ export function Profile({ s, update, saving }: Props) {
             }}
           >
             <label>
-              Display name
+              Workspace name
               <input
                 required
                 maxLength={60}
@@ -62,7 +68,7 @@ export function Profile({ s, update, saving }: Props) {
             </p>
           ))}
           <Link to="/app/connections">
-            Manage connections <ArrowUpRight size={14} />
+            Manage connections <ArrowRight size={14} />
           </Link>
         </article>
       </div>

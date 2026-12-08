@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Dialog } from "../../components/ui/Common";
+import { Dialog, Badge } from "../../components/ui/Common";
 import { connect, status } from "../../mocks/store";
 import { mock, authorize } from "../../services";
 import type { Props } from "../pipelines/Pipelines";
@@ -12,7 +12,10 @@ export function Connections({ s, update, saving }: Props) {
     [authorizing, setAuthorizing] = useState(false);
   return (
     <>
-      <p>Provider permissions are separate from your TEMPO sign-in.</p>
+      <p>
+        Simulated provider connections. Provider permissions are separate from
+        your TEMPO sign-in.
+      </p>
       <div className="tiles">
         {(["Spotify", "Strava"] as Provider[]).map((v) => {
           return (
@@ -24,13 +27,27 @@ export function Connections({ s, update, saving }: Props) {
                   ? "Deliver rated discoveries to a playlist."
                   : "Import running sessions."}
               </p>
-              <strong>{s.connections[v]}</strong>
+              <Badge>{s.connections[v]}</Badge>
+              {s.connections[v] === "Reconnect required" && (
+                <p>
+                  Demo permission expired. Reconnect to simulate renewed access.
+                </p>
+              )}
+              {s.connections[v] === "Error" && (
+                <p>
+                  Permission was not granted. Reconnect to try the demo
+                  authorization again.
+                </p>
+              )}
               {s.connections[v] === "Connected" && (
                 <p>
-                  {s.name} ·{" "}
+                  Demo account: {s.tenantId} · Scope:{" "}
                   {v === "Spotify" ? "Playlist write" : "Activity read"}
                   <br />
-                  <LastSync runs={s.runs.filter((run) => run.provider === v)} zone={s.zone} />
+                  <LastSync
+                    runs={s.runs.filter((run) => run.provider === v)}
+                    zone={s.zone}
+                  />
                 </p>
               )}
               <button
@@ -48,7 +65,10 @@ export function Connections({ s, update, saving }: Props) {
                     }
                     return;
                   }
-                  if (removing || await update((x) => connect(x, v, "start"))) {
+                  if (
+                    removing ||
+                    (await update((x) => connect(x, v, "start")))
+                  ) {
                     del(removing);
                     set(v);
                   }
@@ -81,7 +101,12 @@ export function Connections({ s, update, saving }: Props) {
           <button
             disabled={saving}
             onClick={async () => {
-              if (await update((x) => connect(x, p, remove ? "disconnect" : "approve"))) set(null);
+              if (
+                await update((x) =>
+                  connect(x, p, remove ? "disconnect" : "approve"),
+                )
+              )
+                set(null);
             }}
           >
             {remove ? "Confirm disconnect" : "Approve"}
@@ -100,14 +125,16 @@ export function Connections({ s, update, saving }: Props) {
   );
 }
 
-
 function LastSync({ runs, zone }: { runs: Run[]; zone: string }) {
   const now = useRunClock(runs);
   const last = runs.find((run) => status(run, now) === "Succeeded");
   return (
     <span>
-      Last sync · {last
-        ? new Date(last.start + 6500).toLocaleString("en-AU", { timeZone: zone })
+      Last successful simulated sync ·{" "}
+      {last
+        ? new Date(last.start + 6500).toLocaleString("en-AU", {
+            timeZone: zone,
+          })
         : "Pending"}
     </span>
   );

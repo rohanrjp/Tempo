@@ -50,6 +50,10 @@ export function Shell({ tenant, exit }: { tenant: Tenant; exit: () => void }) {
     [term, search] = useState(""),
     [drawer, setDrawer] = useState(false),
     [notice, msg] = useState("");
+  const [selected, select] = useState(0);
+  const matches = pages.filter((p) =>
+    p[1].toLowerCase().includes(term.toLowerCase()),
+  );
   const [saving, setSaving] = useState(false);
   const savePending = useRef(false);
   const client = useQueryClient(),
@@ -165,7 +169,14 @@ export function Shell({ tenant, exit }: { tenant: Tenant; exit: () => void }) {
           </span>
           <div />
           <Appearance />
-          <button title="Command palette" onClick={() => open(true)}>
+          <button
+            title="Command palette"
+            onClick={() => {
+              search("");
+              select(0);
+              open(true);
+            }}
+          >
             <Search />
           </button>
           <Link className="avatar" to="/app/profile" aria-label="Open profile">
@@ -178,14 +189,7 @@ export function Shell({ tenant, exit }: { tenant: Tenant; exit: () => void }) {
             {mock ? "SYNTHETIC DEMO DATA" : "API WORKSPACE"}
           </label>
           <h1>{page?.[1] ?? "Page not found"}</h1>
-          <small>
-            Last refreshed ·{" "}
-            {query.dataUpdatedAt
-              ? new Date(query.dataUpdatedAt).toLocaleTimeString("en-AU", {
-                  timeZone: s?.zone,
-                })
-              : "Pending"}
-          </small>
+          <small>Local demo workspace · no live sync</small>
           {query.isError ? (
             <article>
               <p role="alert">
@@ -194,11 +198,17 @@ export function Shell({ tenant, exit }: { tenant: Tenant; exit: () => void }) {
                   : "Workspace unavailable."}
               </p>
               <div className="actions">
-                <button disabled={saving || query.isFetching} onClick={() => query.refetch()}>
+                <button
+                  disabled={saving || query.isFetching}
+                  onClick={() => query.refetch()}
+                >
                   Retry
                 </button>
                 {mock && (
-                  <button disabled={saving || query.isFetching} onClick={() => save(seed(tenant))}>
+                  <button
+                    disabled={saving || query.isFetching}
+                    onClick={() => save(seed(tenant))}
+                  >
                     Reset demo workspace
                   </button>
                 )}
@@ -241,26 +251,47 @@ export function Shell({ tenant, exit }: { tenant: Tenant; exit: () => void }) {
       {palette && (
         <Dialog title="Command palette" close={() => open(false)}>
           <input
-            autoFocus
+            data-autofocus
+            value={term}
+            onKeyDown={(e) => {
+              if (["ArrowDown", "ArrowUp"].includes(e.key)) {
+                e.preventDefault();
+                select(
+                  (v) =>
+                    (v + (e.key === "ArrowDown" ? 1 : -1) + matches.length) %
+                    Math.max(1, matches.length),
+                );
+              }
+              if (e.key === "Enter") {
+                e.preventDefault();
+                document
+                  .querySelector<HTMLAnchorElement>(".command.selected")
+                  ?.click();
+              }
+            }}
             aria-label="Find page"
             placeholder="Find a page…"
-            onChange={(e) => search(e.target.value)}
+            onChange={(e) => {
+              search(e.target.value);
+              select(0);
+            }}
           />
-          {pages
-            .filter((p) => p[1].toLowerCase().includes(term.toLowerCase()))
-            .map(([slug, name]) => (
-              <Link
-                className="command"
-                key={slug}
-                to={"/app/" + slug}
-                onClick={() => {
-                  open(false);
-                  search("");
-                }}
-              >
-                {name} →
-              </Link>
-            ))}
+          {!matches.length && (
+            <p>No pages found. Try “sessions” or “settings”.</p>
+          )}
+          {matches.map(([slug, name], i) => (
+            <Link
+              className={"command " + (i === selected ? "selected" : "")}
+              key={slug}
+              to={"/app/" + slug}
+              onClick={() => {
+                open(false);
+                search("");
+              }}
+            >
+              {name}
+            </Link>
+          ))}
         </Dialog>
       )}
     </div>

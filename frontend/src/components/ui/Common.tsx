@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, X } from "lucide-react";
 import { Choice } from "./Choice";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -30,25 +31,59 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
+    const invoking = document.activeElement as HTMLElement | null;
     d?.showModal();
-    return () => d?.close();
+    d?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    return () => {
+      d?.close();
+      if (invoking?.isConnected) invoking.focus();
+    };
   }, []);
   return (
-    <dialog ref={ref} onCancel={close} aria-label={title}>
+    <dialog
+      ref={ref}
+      onCancel={close}
+      aria-label={title}
+      onKeyDown={(e) => {
+        if (e.key !== "Tab") return;
+        const controls = [
+          ...e.currentTarget.querySelectorAll<HTMLElement>(
+            'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]:not([tabindex="-1"])',
+          ),
+        ].filter((el) => el.getClientRects().length > 0);
+        const first = controls[0],
+          last = controls.at(-1);
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last?.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first?.focus();
+        }
+      }}
+    >
       <header>
         <h3>{title}</h3>
         <button aria-label="Close" onClick={close}>
-          ×
+          <X size={20} />
         </button>
       </header>
       {children}
     </dialog>
   );
 }
-export function Table<T>({ rows, cols }: { rows: T[]; cols: ColumnDef<T>[] }) {
+export function Table<T extends { id: number }>({
+  rows,
+  cols,
+}: {
+  rows: T[];
+  cols: ColumnDef<T>[];
+}) {
   const [sorting, set] = useState<SortingState>([]);
   const t = useReactTable({
     data: rows,
+    getRowId: (row) => String(row.id),
+    autoResetPageIndex: false,
     columns: cols,
     state: { sorting },
     onSortingChange: set,
@@ -57,6 +92,10 @@ export function Table<T>({ rows, cols }: { rows: T[]; cols: ColumnDef<T>[] }) {
     getPaginationRowModel: getPaginationRowModel(),
     initialState: { pagination: { pageIndex: 0, pageSize: 8 } },
   });
+  const rowIds = rows.map((row) => row.id).join(",");
+  useEffect(() => {
+    t.setPageIndex(0);
+  }, [rowIds, t]);
   const sortable = t.getAllLeafColumns().filter((c) => c.getCanSort());
   const sorted = sortable.find((c) => c.id === sorting[0]?.id);
   return (
@@ -79,7 +118,7 @@ export function Table<T>({ rows, cols }: { rows: T[]; cols: ColumnDef<T>[] }) {
             aria-label="Reverse sort order"
             onClick={() => sorted.toggleSorting(!sorting[0].desc)}
           >
-            {sorting[0].desc ? "Descending ↓" : "Ascending ↑"}
+            {sorting[0].desc ? "Descending" : "Ascending"}
           </button>
         )}
       </div>
@@ -89,14 +128,25 @@ export function Table<T>({ rows, cols }: { rows: T[]; cols: ColumnDef<T>[] }) {
             {t.getHeaderGroups().map((g) => (
               <tr key={g.id}>
                 {g.headers.map((h) => (
-                  <th key={h.id}>
+                  <th
+                    key={h.id}
+                    aria-sort={
+                      h.column.getIsSorted() === "asc"
+                        ? "ascending"
+                        : h.column.getIsSorted() === "desc"
+                          ? "descending"
+                          : "none"
+                    }
+                  >
                     <button onClick={h.column.getToggleSortingHandler()}>
                       {flexRender(h.column.columnDef.header, h.getContext())}{" "}
-                      {h.column.getIsSorted() === "desc"
-                        ? "↓"
-                        : h.column.getIsSorted() === "asc"
-                          ? "↑"
-                          : ""}
+                      {h.column.getIsSorted() === "desc" ? (
+                        <ArrowDown size={14} />
+                      ) : h.column.getIsSorted() === "asc" ? (
+                        <ArrowUp size={14} />
+                      ) : (
+                        ""
+                      )}
                     </button>
                   </th>
                 ))}
@@ -108,15 +158,26 @@ export function Table<T>({ rows, cols }: { rows: T[]; cols: ColumnDef<T>[] }) {
               <tr key={r.id}>
                 {r.getVisibleCells().map((c) => (
                   <td key={c.id} data-label={String(c.column.columnDef.header)}>
-                    {flexRender(c.column.columnDef.cell, c.getContext())}
+                    {typeof c.column.columnDef.cell === "function"
+                      ? c.column.columnDef.cell(c.getContext())
+                      : flexRender(c.column.columnDef.cell, c.getContext())}
                   </td>
                 ))}
               </tr>
             ))}
           </tbody>
         </table>
-        {!rows.length && <p>No matching records.</p>}
+        {!rows.length && (
+          <p className="empty-state">
+            No matching records. Try a different search or clear your filters.
+          </p>
+        )}
       </div>
+      <p className="pagination-summary" aria-live="polite">
+        {rows.length
+          ? `${t.getState().pagination.pageIndex * 8 + 1}–${Math.min((t.getState().pagination.pageIndex + 1) * 8, rows.length)} of ${rows.length} · Page ${t.getState().pagination.pageIndex + 1} of ${Math.max(1, t.getPageCount())}`
+          : "0 results"}
+      </p>
       {rows.length > 8 && (
         <div className="actions">
           <button
@@ -133,18 +194,40 @@ export function Table<T>({ rows, cols }: { rows: T[]; cols: ColumnDef<T>[] }) {
     </>
   );
 }
-export function Plot({ values, unit }: { values: number[]; unit: string }) {
+export function Plot({
+  values,
+  unit,
+  labels,
+  runnerPace = false,
+}: {
+  values: number[];
+  unit: string;
+  labels?: string[];
+  runnerPace?: boolean;
+}) {
   return (
     <figure>
       <figcaption>
         {unit} · {values.length} observations
       </figcaption>
       <ResponsiveContainer width="100%" height={190}>
-        <LineChart data={values.map((value, i) => ({ i: i + 1, value }))}>
+        <LineChart
+          data={values.map((value, i) => ({
+            i: labels?.[i] ?? `Session ${i + 1}`,
+            value,
+          }))}
+        >
           <CartesianGrid stroke="var(--line)" strokeDasharray="2 4" />
           <XAxis stroke="var(--muted)" dataKey="i" />
-          <YAxis stroke="var(--muted)" domain={["auto", "auto"]} />
+          <YAxis
+            tickFormatter={runnerPace ? pace : undefined}
+            stroke="var(--muted)"
+            domain={["auto", "auto"]}
+          />
           <Tooltip
+            formatter={(value) =>
+              runnerPace ? `${pace(Number(value))} min/km` : String(value)
+            }
             contentStyle={{
               background: "var(--surface)",
               color: "var(--ink)",
@@ -176,3 +259,18 @@ export const pace = (s: number) =>
   Math.floor(Math.round(s) / 60) +
   ":" +
   String(Math.round(s) % 60).padStart(2, "0");
+
+export const duration = (seconds: number) =>
+  seconds >= 3600
+    ? `${Math.floor(seconds / 3600)}:${String(Math.floor((seconds % 3600) / 60)).padStart(2, "0")}:${String(Math.round(seconds) % 60).padStart(2, "0")}`
+    : pace(seconds);
+export function Badge({ children }: { children: ReactNode }) {
+  return (
+    <span
+      className="badge"
+      data-state={String(children).toLowerCase().replaceAll(" ", "-")}
+    >
+      {children}
+    </span>
+  );
+}

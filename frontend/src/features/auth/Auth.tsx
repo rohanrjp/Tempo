@@ -19,8 +19,10 @@ export default function Auth({ enter }: { enter: (t: Tenant) => void }) {
     setError,
     formState: { errors, isSubmitting },
   } = useForm<{ email: string }>();
-  let heading = pathname.includes("callback") ? "Continue to TEMPO" : "Welcome back";
-  if (signup) heading = mock ? "Request access · Coming soon" : "Invitation access";
+  let heading = pathname.includes("callback")
+    ? "Continue to TEMPO"
+    : "Welcome back";
+  if (signup) heading = mock ? "Private beta" : "Invitation access";
   if (sent) heading = mock ? "Sign-in link simulated" : "Check your email";
 
   return (
@@ -42,7 +44,10 @@ export default function Auth({ enter }: { enter: (t: Tenant) => void }) {
         <DemoDisclosure />
         <h2>{heading}</h2>
         {signup && mock ? (
-          <p>Access requests are coming soon. You can explore a demo workspace below.</p>
+          <p>
+            Invitation only. Public access is not open yet; explore either demo
+            profile below.
+          </p>
         ) : signup && !invited ? (
           <p>
             TEMPO is invite-only. Ask your workspace administrator for an
@@ -51,7 +56,7 @@ export default function Auth({ enter }: { enter: (t: Tenant) => void }) {
         ) : sent ? (
           <p>
             {mock
-              ? "Email link simulated. Continue with a demo workspace below."
+              ? "No email was sent. Continue with a demo workspace below."
               : "Check your inbox for your sign-in link."}
           </p>
         ) : (
@@ -75,21 +80,34 @@ export default function Auth({ enter }: { enter: (t: Tenant) => void }) {
           >
             <label>
               Email address
-              <input {...register("email")} placeholder="you@example.com" />
+              <input
+                type="email"
+                autoComplete="email"
+                aria-invalid={!!errors.email}
+                aria-describedby="email-error"
+                {...register("email")}
+                placeholder="you@example.com"
+              />
             </label>
-            <strong role="alert">{errors.email?.message}</strong>
+            <strong id="email-error" role="alert">
+              {errors.email?.message}
+            </strong>
             <button className="primary" disabled={isSubmitting}>
-              {isSubmitting ? "Submitting…" : mock ? "Simulate sign-in link" : "Send sign-in link"}
+              {isSubmitting
+                ? "Submitting…"
+                : mock
+                  ? "Simulate sign-in link"
+                  : "Send sign-in link"}
             </button>
           </form>
         )}
         {mock && (
           <section id="demo">
-            <h3>Demo workspace</h3>
+            <h3>Enter a demo workspace</h3>
             <p>Choose a synthetic personal workspace.</p>
             {(["Rohan", "Maria"] as const).map((t) => (
               <button key={t} onClick={() => enter(t)}>
-                {t} →
+                {t} · Demo profile
               </button>
             ))}
           </section>
