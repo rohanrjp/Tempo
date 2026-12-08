@@ -20,3 +20,10 @@ crash.*.log
 # Local CLI configuration, potentially containing credentials
 .terraformrc
 terraform.rc
+
+# Temporary Google authentication files
+gha-creds-*.json
+
+# Firebase local cache and logs
+**/.firebase/
+**/firebase-debug*.log
