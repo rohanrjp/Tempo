@@ -1,0 +1,22 @@
+# Terraform downloaded providers and modules
+**/.terraform/*
+
+# Terraform state, including backups
+*.tfstate
+*.tfstate.*
+
+# Local variable values
+*.tfvars
+*.tfvars.json
+
+# Saved plans: use one of these naming conventions
+tfplan
+*.tfplan
+
+# Terraform crash logs
+crash.log
+crash.*.log
+
+# Local CLI configuration, potentially containing credentials
+.terraformrc
+terraform.rc

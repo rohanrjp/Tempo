@@ -1,0 +1,7 @@
+subscription_id = "00000000-0000-0000-0000-000000000000"
+
+resource_group_name     = "tempo-dev-rg"
+resource_group_location = "australiasoutheast"
+
+frontend_name     = "tempo-frontend"
+frontend_location = "eastasia"
