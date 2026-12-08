@@ -9,16 +9,6 @@ variable "resource_group_location" {
   default     = "australiasoutheast"
 }
 
-variable "frontend_name" {
-  description = "name of frontend"
-  type        = string
-}
-
-variable "frontend_location" {
-  description = "location of frontend deployment"
-  type        = string
-}
-
 variable "subscription_id" {
   description = "Azure subscription to deploy Tempo into"
   type        = string

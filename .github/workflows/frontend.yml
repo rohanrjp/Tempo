@@ -47,17 +47,47 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: checks
     runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
     concurrency:
       group: tempo-production
       cancel-in-progress: false
+
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install deployment tooling
+        run: npm ci
+        working-directory: frontend
+
+      - name: Download tested frontend build
+        uses: actions/download-artifact@v4
         with:
           name: frontend-dist
-          path: dist
-      - uses: Azure/static-web-apps-deploy@v1
+          path: frontend/dist
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
         with:
-          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
-          action: upload
-          app_location: dist
-          skip_app_build: true
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: Deploy to Firebase Hosting
+        working-directory: frontend
+        env:
+          FIREBASE_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: >
+          npx --no-install firebase deploy
+          --only hosting
+          --project "$FIREBASE_PROJECT_ID"
+          --non-interactive
