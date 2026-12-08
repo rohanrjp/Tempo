@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Disc3 } from "lucide-react";
 import type { Session } from "../../types";
 import type { Props } from "../pipelines/Pipelines";
-import { pace } from "../../components/ui/Common";
+import { duration } from "../../components/ui/Common";
 export function Ranking({ sessions }: { sessions: Session[] }) {
   const [sort, set] = useState("Plays");
   const songs = new Map<
@@ -33,8 +33,10 @@ export function Ranking({ sessions }: { sessions: Session[] }) {
     }
   const ranked = [...songs.values()].sort((a, b) =>
     sort === "Plays"
-      ? b.plays - a.plays || b.seconds - a.seconds
-      : b.seconds - a.seconds,
+      ? b.plays - a.plays ||
+        b.seconds - a.seconds ||
+        a.title.localeCompare(b.title)
+      : b.seconds - a.seconds || a.title.localeCompare(b.title),
   );
   return (
     <section className="ranking">
@@ -47,6 +49,11 @@ export function Ranking({ sessions }: { sessions: Session[] }) {
           options={["Plays", "Listening time"]}
         />
       </header>
+      <p className="muted">
+        {sessions.length} {sessions.length === 1 ? "session" : "sessions"}{" "}
+        included · Ranked by {sort.toLowerCase()}, not likes. Play-count ties
+        use listening time, then title.
+      </p>
       {!ranked.length && <p>No playback matched these sessions.</p>}
       {ranked.map((x, i) => (
         <div className="song" key={x.title + x.artist}>
@@ -55,11 +62,13 @@ export function Ranking({ sessions }: { sessions: Session[] }) {
           <span>
             <strong>{x.title}</strong>
             <small>
-              {x.artist} · {x.runs.size} sessions
+              {x.artist} · {x.runs.size}{" "}
+              {x.runs.size === 1 ? "session" : "sessions"}
             </small>
           </span>
           <span>
-            {x.plays} plays<small>{pace(x.seconds)} listened</small>
+            {x.plays} {x.plays === 1 ? "play" : "plays"}
+            <small>{duration(x.seconds)} listened</small>
           </span>
         </div>
       ))}
@@ -71,7 +80,7 @@ export function Music({ s }: Props) {
     <>
       <p>
         Tracks played during your recorded sessions, ranked across this
-        workspace.
+        workspace. All-time archive · durations are mm:ss or h:mm:ss.
       </p>
       <Ranking sessions={s.sessions} />
     </>
@@ -91,7 +100,9 @@ export function RouteMap({ points }: { points: [number, number][] }) {
   ]);
   return (
     <figure className="route">
-      <figcaption>GPS route · {points.length} samples</figcaption>
+      <figcaption>
+        Synthetic route · {points.length} samples · static schematic
+      </figcaption>
       <svg
         viewBox="0 0 480 235"
         role="img"

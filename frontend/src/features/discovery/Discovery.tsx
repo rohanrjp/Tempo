@@ -2,7 +2,7 @@ import { Choice } from "../../components/ui/Choice";
 import { useState } from "react";
 import type { Props } from "../pipelines/Pipelines";
 import type { Rating } from "../../types";
-import { Table, Dialog } from "../../components/ui/Common";
+import { Table, Dialog, Badge } from "../../components/ui/Common";
 export function Discovery({ s, update }: Props) {
   const [q, set] = useState(""),
     [src, source] = useState("All sources"),
@@ -12,31 +12,70 @@ export function Discovery({ s, update }: Props) {
   const item = s.tracks.find((t) => t.id === id);
   return (
     <>
-      <div className="actions">
-        <input
-          aria-label="Search discoveries"
-          placeholder="Search artist or track"
-          onChange={(e) => set(e.target.value)}
-        />
-        <Choice
-          label="Source"
-          value={src}
-          options={["All sources", ...new Set(s.tracks.map((t) => t.source))]}
-          onChange={source}
-        />
-        <Choice
-          label="Rating"
-          value={rate}
-          options={["All ratings", "Like", "Dislike", "Not rated"]}
-          onChange={rating}
-        />
-        <Choice
-          label="Issue"
-          value={day}
-          options={["All issues", ...new Set(s.tracks.map((t) => t.date))]}
-          onChange={date}
-        />
+      <div className="actions filters">
+        <label>
+          Search tracks
+          <input
+            value={q}
+            aria-label="Search discoveries"
+            placeholder="Search artist or track"
+            onChange={(e) => set(e.target.value)}
+          />
+        </label>
+        <label>
+          Source
+          <Choice
+            label="Source"
+            value={src}
+            options={["All sources", ...new Set(s.tracks.map((t) => t.source))]}
+            onChange={source}
+          />
+        </label>
+        <label>
+          Rating
+          <Choice
+            label="Rating"
+            value={rate}
+            options={["All ratings", "Like", "Dislike", "Not rated"]}
+            onChange={rating}
+          />
+        </label>
+        <label>
+          Issue
+          <Choice
+            label="Issue"
+            value={day}
+            options={["All issues", ...new Set(s.tracks.map((t) => t.date))]}
+            onChange={date}
+          />
+        </label>
+        <button
+          disabled={
+            !q &&
+            src === "All sources" &&
+            rate === "All ratings" &&
+            day === "All issues"
+          }
+          onClick={() => {
+            set("");
+            source("All sources");
+            rating("All ratings");
+            date("All issues");
+          }}
+        >
+          Clear filters
+        </button>
       </div>
+      <p className="muted">
+        {[
+          q && `Search: ${q}`,
+          src !== "All sources" && src,
+          rate !== "All ratings" && rate,
+          day !== "All issues" && day,
+        ]
+          .filter(Boolean)
+          .join(" · ") || "Showing all discoveries"}
+      </p>
       <Table
         rows={s.tracks.filter(
           (t) =>
@@ -51,13 +90,20 @@ export function Discovery({ s, update }: Props) {
             header: "Track",
             cell: (c) => (
               <button onClick={() => detail(c.row.original.id)}>
-                {c.row.original.title} ↗
+                {c.row.original.title}{" "}
+                <span className="detail-hint">View details</span>
               </button>
             ),
           },
           ...["artist", "source", "date", "delivery", "rating"].map((k) => ({
             accessorKey: k,
             header: k,
+            cell: (c: { getValue: () => unknown }) =>
+              ["delivery", "rating"].includes(k) ? (
+                <Badge>{String(c.getValue())}</Badge>
+              ) : (
+                String(c.getValue())
+              ),
           })),
         ]}
       />
@@ -70,6 +116,7 @@ export function Discovery({ s, update }: Props) {
           <label>
             Your independent rating
             <select
+              aria-label="Your independent rating"
               value={item.rating}
               onChange={(e) =>
                 update((x) => {
@@ -87,7 +134,21 @@ export function Discovery({ s, update }: Props) {
             </select>
           </label>
           <h3>Feedback history</h3>
-          {item.history.join("\n") || "No edits recorded."}
+          <ul className="history">
+            {item.history.map((entry, i) => (
+              <li key={i}>
+                {Number.isFinite(Date.parse(entry.split(" · ")[0]))
+                  ? new Date(entry.split(" · ")[0]).toLocaleString("en-AU", {
+                      timeZone: s.zone,
+                    }) +
+                    " · " +
+                    entry.split(" · ").slice(1).join(" · ")
+                  : entry}
+              </li>
+            ))}
+          </ul>
+          {!item.history.length && <p>No edits recorded.</p>}
+          <p role="status">Current rating: {item.rating}</p>
         </Dialog>
       )}
     </>

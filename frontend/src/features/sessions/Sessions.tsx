@@ -1,19 +1,30 @@
 import { Ranking, RouteMap } from "./Soundtrack";
+import { useSearchParams } from "react-router-dom";
 import { useState } from "react";
 import type { Props } from "../pipelines/Pipelines";
 import type { Session } from "../../types";
-import { Dialog, Table, pace } from "../../components/ui/Common";
+import { Dialog, Table, pace, duration } from "../../components/ui/Common";
 export function Sessions({ s, update, saving }: Props) {
-  const [q, set] = useState(""),
-    [item, edit] = useState<Session | null>(
-      () =>
-        s.sessions.find(
-          (r) =>
-            String(r.id) ===
-            new URLSearchParams(location.search).get("session"),
-        ) ?? null,
-    ),
-    [form, show] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const [q, set] = useState("");
+  const [draft, setDraft] = useState<Session | null>(null);
+  const [form, show] = useState(false);
+  const [error, setError] = useState("");
+  const item =
+    draft ??
+    s.sessions.find((r) => String(r.id) === params.get("session")) ??
+    null;
+  function edit(row: Session | null) {
+    setError("");
+    if (row && !s.sessions.some((r) => r.id === row.id)) setDraft(row);
+    else {
+      setDraft(null);
+      const next = new URLSearchParams(params);
+      if (row) next.set("session", String(row.id));
+      else next.delete("session");
+      setParams(next, { replace: !row });
+    }
+  }
   return (
     <>
       <div className="actions">
@@ -60,16 +71,21 @@ export function Sessions({ s, update, saving }: Props) {
                 {new Date(c.row.original.date).toLocaleDateString("en-AU", {
                   timeZone: s.zone,
                 })}{" "}
-                ↗
+                <span className="detail-hint">View details</span>
               </button>
             ),
           },
           { accessorKey: "type", header: "Type" },
-          { accessorKey: "km", header: "km" },
+          {
+            accessorKey: "km",
+            header: "Distance",
+            cell: (c) =>
+              `${c.row.original.km.toFixed(s.units.includes("2") ? 2 : 1)} km`,
+          },
           {
             accessorKey: "seconds",
             header: "Duration",
-            cell: (c) => pace(c.row.original.seconds),
+            cell: (c) => duration(c.row.original.seconds),
           },
           {
             accessorFn: (r) => r.seconds / r.km,
@@ -91,6 +107,10 @@ export function Sessions({ s, update, saving }: Props) {
                 e.preventDefault();
                 if (saving) return;
                 const data = new FormData(e.currentTarget);
+                if (!Number.isFinite(Date.parse(String(data.get("date"))))) {
+                  setError("Choose a valid date.");
+                  return;
+                }
                 const row = {
                   ...item,
                   date: new Date(String(data.get("date"))).toISOString(),
@@ -107,6 +127,7 @@ export function Sessions({ s, update, saving }: Props) {
                   ];
                 });
                 if (saved) edit(null);
+                else setError("Session could not be saved. Try again.");
               }}
             >
               {(
@@ -138,20 +159,29 @@ export function Sessions({ s, update, saving }: Props) {
                   />
                 </label>
               ))}
-              <button disabled={saving}>{saving ? "Saving…" : "Save session"}</button>
+              <p className="muted">
+                Pace is calculated from duration divided by distance.
+              </p>
+              <p role="alert">{error}</p>
+              <button type="button" onClick={() => edit(null)}>
+                Cancel
+              </button>
+              <button className="primary" disabled={saving}>
+                {saving ? "Saving…" : "Save session"}
+              </button>
             </form>
           ) : (
             <>
               <p>
                 {item.note} · {item.source}
               </p>
-              <RouteMap points={item.activity?.route ?? []} />
-              <dl className="stats">
+
+              <dl className="stats summary-stats">
                 {Object.entries({
-                  Distance: item.km + " km",
+                  Distance:
+                    item.km.toFixed(s.units.includes("2") ? 2 : 1) + " km",
                   Pace: pace(item.seconds / item.km) + "/km",
-                  Duration: pace(item.seconds),
-                  ...item.activity?.metrics,
+                  Duration: duration(item.seconds),
                 }).map(([k, v]) => (
                   <div key={k}>
                     <dt>{k}</dt>
@@ -159,7 +189,27 @@ export function Sessions({ s, update, saving }: Props) {
                   </div>
                 ))}
               </dl>
+              <RouteMap points={item.activity?.route ?? []} />
               <Ranking sessions={[item]} />
+              <details>
+                <summary>Secondary activity metrics</summary>
+                <dl className="stats">
+                  {Object.entries(item.activity?.metrics ?? {}).map(
+                    ([k, v]) => (
+                      <div key={k}>
+                        <dt>{k}</dt>
+                        <dd>
+                          {k.includes("time") && v.endsWith(" s")
+                            ? duration(parseFloat(v))
+                            : v.endsWith(" m/s")
+                              ? `${(parseFloat(v) * 3.6).toFixed(1)} km/h`
+                              : v}
+                        </dd>
+                      </div>
+                    ),
+                  )}
+                </dl>
+              </details>
               {item.source === "Independent" && (
                 <button onClick={() => show(true)}>Edit observation</button>
               )}

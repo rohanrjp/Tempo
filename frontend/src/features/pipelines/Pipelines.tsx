@@ -1,6 +1,6 @@
 import { Choice } from "../../components/ui/Choice";
 import { useState } from "react";
-import { Table, Dialog } from "../../components/ui/Common";
+import { Table, Dialog, Badge } from "../../components/ui/Common";
 import { status, launch } from "../../mocks/store";
 import { isRunActive, useRunClock } from "./useRunClock";
 import type { Space, Run, Provider } from "../../types";
@@ -17,18 +17,28 @@ export function Pipelines({ s, update, saving }: Props) {
   return (
     <>
       <RunControls s={s} update={update} saving={saving} fail={fail} />
-      <label>
-        <input
-          type="checkbox"
-          checked={fail}
-          onChange={(e) => toggle(e.target.checked)}
-        />{" "}
-        Simulate validation failure
-      </label>
+      <details className="demo-tools">
+        <summary>Demo tools</summary>
+        <label>
+          <input
+            type="checkbox"
+            checked={fail}
+            onChange={(e) => toggle(e.target.checked)}
+          />{" "}
+          Simulate validation failure
+        </label>
+      </details>
       <RunHistory s={s} open={setDetail} />
       {run && (
-        <RunDetail key={run.id} run={run} update={update} saving={saving}
-          fail={fail} close={() => setDetail(null)} />
+        <RunDetail
+          key={run.id}
+          run={run}
+          update={update}
+          saving={saving}
+          fail={fail}
+          runs={s.runs}
+          close={() => setDetail(null)}
+        />
       )}
     </>
   );
@@ -43,13 +53,34 @@ function RunControls({ s, update, saving, fail }: Props & { fail: boolean }) {
         return (
           <article key={p}>
             <label>{p.toUpperCase()}</label>
-            <h3>
-              {p === "Spotify" ? "Playlist delivery" : "Session import"}
-            </h3>
-            <p>{last ? status(last, now) : "Awaiting first run"}</p>
+            <h3>{p === "Spotify" ? "Playlist delivery" : "Session import"}</h3>
+            <p>
+              <Badge>{last ? status(last, now) : "Awaiting first run"}</Badge>
+            </p>
+            <p className="muted">
+              Last run:{" "}
+              {last
+                ? new Date(last.start).toLocaleString("en-AU", {
+                    timeZone: s.zone,
+                  })
+                : "None"}
+            </p>
+            <p className="muted">
+              Simulated daily schedule ·{" "}
+              {new Intl.DateTimeFormat("en-AU", {
+                timeZone: s.zone,
+                hour: "2-digit",
+                minute: "2-digit",
+                timeZoneName: "short",
+              }).format(
+                new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z"),
+              )}{" "}
+              (00:00 UTC)
+            </p>
             <button
               disabled={
-                saving || (!!last && isRunActive(last, now)) ||
+                saving ||
+                (!!last && isRunActive(last, now)) ||
                 s.connections[p] !== "Connected"
               }
               onClick={() => update((x) => launch(x, p, fail))}
@@ -96,7 +127,8 @@ function RunHistory({ s, open }: { s: Space; open: (id: number) => void }) {
             header: "Run",
             cell: (c) => (
               <button onClick={() => open(c.row.original.id)}>
-                #{c.row.original.id} ↗
+                #{c.row.original.id}{" "}
+                <span className="detail-hint">View details</span>
               </button>
             ),
           },
@@ -110,23 +142,38 @@ function RunHistory({ s, open }: { s: Space; open: (id: number) => void }) {
                 timeZone: s.zone,
               }),
           },
-          { accessorFn: (r) => status(r, now), header: "Status" },
+          {
+            accessorFn: (r) => status(r, now),
+            header: "Status",
+            cell: (c) => <Badge>{String(c.getValue())}</Badge>,
+          },
         ]}
       />
     </>
   );
 }
 
-function RunDetail({ run, update, saving, fail, close }: {
+function RunDetail({
+  run,
+  update,
+  saving,
+  fail,
+  runs,
+  close,
+}: {
   run: Run;
   update: Props["update"];
   saving: boolean;
   fail: boolean;
+  runs: Run[];
   close: () => void;
 }) {
   const [level, l] = useState("All");
   const [message, msg] = useState("");
-  const now = useRunClock([run]);
+  const now = useRunClock(runs);
+  const activeRetry = runs.some(
+    (r) => r.provider === run.provider && isRunActive(r, now),
+  );
   const stages = ["Extract", "Land", "Validate", "Transform", "Publish"];
   const elapsed = now - run.start;
   const logs = stages
@@ -154,7 +201,16 @@ function RunDetail({ run, update, saving, fail, close }: {
       <h3>Step timeline</h3>
       {stages.map((a, i) => (
         <p key={a}>
-          {a} · {logs[i]?.level ?? "Pending"}
+          {a} ·{" "}
+          <Badge>
+            {logs[i]?.level === "ERROR"
+              ? "Failed"
+              : logs[i]
+                ? "Succeeded"
+                : run.fail && i > 2 && elapsed >= 3500
+                  ? "Blocked"
+                  : "Queued"}
+          </Badge>
         </p>
       ))}
       <select aria-label="Log level" onChange={(e) => l(e.target.value)}>
@@ -178,18 +234,17 @@ function RunDetail({ run, update, saving, fail, close }: {
       >
         Copy logs
       </button>
-      {message}
+      <span role="status">{message}</span>
       {status(run, now) === "Failed" && (
         <>
           <p>
-            Validation rejected one malformed synthetic row before
-            publication.
+            Validation rejected one malformed synthetic row before publication.
+            A retry creates a new run linked to this one. Turn off failure
+            simulation in Demo tools for a successful retry.
           </p>
           <button
-            disabled={saving}
-            onClick={() =>
-              update((x) => launch(x, run.provider, fail, run.id))
-            }
+            disabled={saving || activeRetry}
+            onClick={() => update((x) => launch(x, run.provider, fail, run.id))}
           >
             Retry run
           </button>

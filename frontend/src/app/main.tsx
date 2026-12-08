@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -8,6 +8,7 @@ import {
   Navigate,
   Link,
   useNavigate,
+  useLocation,
 } from "react-router-dom";
 import Landing from "../features/overview/Landing";
 import Auth from "../features/auth/Auth";
@@ -48,6 +49,24 @@ function demoSession(tenant?: Tenant | null): string | null {
 
 function App() {
   const nav = useNavigate();
+  const location = useLocation();
+  useEffect(() => {
+    const slug = location.pathname.split("/").filter(Boolean).at(-1);
+    const title =
+      (
+        {
+          music: "Running music",
+          statistics: "Statistics Lab",
+          "sign-in": "Sign in",
+          "sign-up": "Private beta",
+        } as Record<string, string>
+      )[slug ?? ""] ??
+      (slug
+        ? slug[0].toUpperCase() + slug.slice(1)
+        : "Your running soundtrack");
+    document.title = `${title} · Tempo`;
+    if (!location.hash) window.scrollTo(0, 0);
+  }, [location.pathname, location.hash]);
   const [t, set] = useState<Tenant | null>(() => {
     const v = demoSession();
     return mock && (v === "Maria" || v === "Rohan") ? v : null;

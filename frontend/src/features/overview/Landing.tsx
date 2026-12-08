@@ -1,18 +1,21 @@
+import { useEffect, useState } from "react";
+import * as Menu from "@radix-ui/react-dialog";
+import { Menu as MenuIcon, X } from "lucide-react";
 import { Appearance } from "../../components/ui/Appearance";
 import { Link } from "react-router-dom";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  AudioLines,
-  Activity,
-  Workflow,
-} from "lucide-react";
+import { ArrowRight, AudioLines, Activity, Workflow } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { Signal } from "../../components/ui/Signal";
 import { mock } from "../../services";
 
 export function DemoDisclosure() {
-  return mock && <p className="demo-disclosure">Interactive demo · synthetic data · no accounts connected</p>;
+  return (
+    mock && (
+      <p className="demo-disclosure">
+        Interactive demo · synthetic data · no accounts connected
+      </p>
+    )
+  );
 }
 
 export function Brand() {
@@ -24,18 +27,64 @@ export function Brand() {
 }
 export default function Landing() {
   const reduced = useReducedMotion();
+  const [menu, setMenu] = useState(false);
+  function platform() {
+    setMenu(false);
+    requestAnimationFrame(() =>
+      document
+        .getElementById("platform")
+        ?.scrollIntoView({
+          behavior: reduced ? "instant" : "smooth",
+          block: "start",
+        }),
+    );
+  }
+  useEffect(() => {
+    if (location.hash === "#platform")
+      requestAnimationFrame(() =>
+        document.getElementById("platform")?.scrollIntoView(),
+      );
+  }, []);
   return (
-    <>
+    <div className="public-page">
       <nav className="publicNav">
         <Brand />
-        <a href="#platform">Platform</a>
+        <a className="desktop-link" href="#platform" onClick={platform}>
+          Platform
+        </a>
 
         <div />
         <Appearance />
-        <Link to="/sign-in">Sign in</Link>
-        <Link className="btn dark" to="/sign-up">
-          {mock ? "Access coming soon" : "Get started"} <ArrowUpRight />
+        <Link className="desktop-link" to="/sign-in">
+          Sign in
         </Link>
+        <Link className="btn primary" to="/sign-in#demo">
+          Explore demo <ArrowRight />
+        </Link>
+        <Menu.Root open={menu} onOpenChange={setMenu}>
+          <Menu.Trigger className="public-menu" aria-label="Open menu">
+            <MenuIcon size={20} />
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Overlay className="drawer-shade" />
+            <Menu.Content
+              className="mobile-drawer"
+              aria-describedby={undefined}
+            >
+              <Menu.Title className="drawer-title">
+                Explore Tempo
+                <Menu.Close aria-label="Close menu">
+                  <X size={20} />
+                </Menu.Close>
+              </Menu.Title>
+              <a href="#platform" onClick={platform}>
+                Platform
+              </a>
+              <Link to="/sign-in">Sign in</Link>
+              <Link to="/sign-up">Private beta</Link>
+            </Menu.Content>
+          </Menu.Portal>
+        </Menu.Root>
       </nav>
       <main className="landing">
         <motion.section
@@ -65,7 +114,7 @@ export default function Landing() {
                 Explore demo <ArrowRight />
               </Link>
               <Link className="btn outline" to="/sign-up">
-                {mock ? "Request access · Coming soon" : "Request access"} <ArrowUpRight />
+                {mock ? "Private beta" : "Request access"} <ArrowRight />
               </Link>
             </div>
           </div>
@@ -83,8 +132,8 @@ export default function Landing() {
               ],
               [
                 Activity,
-                "Route replay",
-                "Read the GPS trace alongside pace, heart rate and elevation gain.",
+                "Session journal",
+                "Explore a schematic route, pace and effort from synthetic running sessions.",
               ],
               [
                 Workflow,
@@ -98,7 +147,7 @@ export default function Landing() {
                   <I className="tileIcon" />
                   <h3>{String(title)}</h3>
                   <p>{String(copy)}</p>
-                  <ArrowUpRight className="corner" />
+                  <ArrowRight className="corner" />
                 </Link>
               );
             })}
@@ -110,6 +159,6 @@ export default function Landing() {
         <div />
         Private music & running lab
       </footer>
-    </>
+    </div>
   );
 }
