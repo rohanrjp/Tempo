@@ -1,0 +1,2 @@
+project_id      = "YOUR_GOOGLE_CLOUD_PROJECT_ID"
+hosting_site_id = "YOUR_GLOBALLY_UNIQUE_SITE_ID"
